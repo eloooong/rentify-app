@@ -202,6 +202,8 @@ describe("searchListings", () => {
     ["laptop", "%laptop%"],
     ["PS5", "%PS5%"],
     ["VRs", "%VRs%"],
+    ["lens", "%lens%"],
+    ["drones", "%drone%"],
   ])("searches %s as %s", async (q, pattern) => {
     const { result, queries } = search({ ...base, q }, () => ({
       data: [],

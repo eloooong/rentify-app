@@ -54,11 +54,13 @@ interface Filterable<Self> {
 /**
  * Title pattern for the search text, with LIKE wildcards escaped. A final
  * plural "s" is dropped so "laptops" also finds "Demo creator laptop". The
- * match is a substring, so the shorter text can only add results. This is the
- * one deliberate difference from B's browse handler.
+ * match is a substring, so the shorter text can only add results. Words with
+ * fewer than four letters before the "s" stay whole: "lens" must not become
+ * "len" and match "Lenovo". This is the one deliberate difference from B's
+ * browse handler.
  */
 function titlePattern(q: string): string {
-  const text = q.replace(/(?<=[a-z]{3})s$/i, "");
+  const text = q.replace(/(?<=[a-z]{4})s$/i, "");
   return `%${text.replace(/[\\%_]/g, "\\$&")}%`;
 }
 

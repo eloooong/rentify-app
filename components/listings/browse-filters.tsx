@@ -27,6 +27,8 @@ export function BrowseFilters({
     form.category || form.min || form.max || form.sort !== "newest",
   );
 
+  // Each field is keyed by its value: links such as the category chips change
+  // the address without a page load, and the fields must follow it.
   return (
     <form action="/listings" method="get" className="flex flex-col gap-3">
       <div className="flex gap-2">
@@ -37,6 +39,7 @@ export function BrowseFilters({
           id="browse-q"
           type="search"
           name="q"
+          key={form.q}
           defaultValue={form.q}
           maxLength={100}
           placeholder="Search by name, e.g. drone"
@@ -58,6 +61,7 @@ export function BrowseFilters({
             <select
               id="browse-category"
               name="category"
+              key={form.category}
               defaultValue={form.category}
               className={selectClass}
             >
@@ -75,6 +79,7 @@ export function BrowseFilters({
               id="browse-min"
               name="min"
               inputMode="decimal"
+              key={form.min}
               defaultValue={form.min}
               placeholder="0"
             />
@@ -85,6 +90,7 @@ export function BrowseFilters({
               id="browse-max"
               name="max"
               inputMode="decimal"
+              key={form.max}
               defaultValue={form.max}
               placeholder="Any"
             />
@@ -94,6 +100,7 @@ export function BrowseFilters({
             <select
               id="browse-sort"
               name="sort"
+              key={form.sort}
               defaultValue={form.sort}
               className={selectClass}
             >
