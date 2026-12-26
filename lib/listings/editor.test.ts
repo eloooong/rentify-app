@@ -5,6 +5,7 @@ import {
   freePositions,
   interpretApiError,
   minorToPesos,
+  syncPhotos,
   templateFields,
   updatePayload,
   validateListing,
@@ -169,6 +170,46 @@ describe("helpers", () => {
   it("finds free photo positions", () => {
     expect(freePositions([0, 2], 3)).toEqual([1, 3, 4]);
     expect(freePositions([0, 1, 2, 3, 4, 5, 6, 7], 1)).toEqual([]);
+  });
+
+  describe("syncPhotos", () => {
+    const photo = (id: string, position: number) => ({
+      id,
+      position,
+      url: `/server/${id}`,
+    });
+    const cover = { ...photo("cover", 0), url: "blob:cover" };
+    const form = {
+      existing: [cover],
+      removed: ["old"],
+      added: [{ key: "x" }, { key: "y" }],
+    };
+    const last = { key: "x", position: 1 };
+
+    it("doesn't send a photo again when it did arrive", () => {
+      expect(
+        syncPhotos([photo("new", 1), photo("cover", 0)], form, last),
+      ).toEqual({ existing: [cover, photo("new", 1)], added: [{ key: "y" }] });
+    });
+
+    it("keeps the photo when it never arrived", () => {
+      expect(syncPhotos([photo("cover", 0)], form, last)).toEqual({
+        existing: [cover],
+        added: form.added,
+      });
+    });
+
+    it("doesn't mistake a photo waiting to be removed for the upload", () => {
+      expect(
+        syncPhotos([photo("cover", 0), photo("old", 1)], form, last),
+      ).toEqual({ existing: [cover], added: form.added });
+    });
+
+    it("takes in a photo added elsewhere without dropping any", () => {
+      expect(
+        syncPhotos([photo("cover", 0), photo("other", 1)], form, null),
+      ).toEqual({ existing: [cover, photo("other", 1)], added: form.added });
+    });
   });
 
   it("fits images inside the size limit without enlarging", () => {

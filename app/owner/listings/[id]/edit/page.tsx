@@ -29,8 +29,6 @@ const SAVED_NOTICE: Record<string, string> = {
   draft: "Saved as a draft. Only you can see it.",
   published: "Published. Renters can now find this listing.",
   paused: "Saved and paused. Renters can't see it until you publish again.",
-  partial:
-    "Your draft was saved, but some changes didn't finish (for example a photo upload). Check the listing below and save again.",
 };
 
 export default async function EditListingPage(
@@ -92,11 +90,7 @@ export default async function EditListingPage(
       {notice && (
         <p
           role="status"
-          className={`rounded-lg border p-4 text-sm ${
-            saved === "partial"
-              ? "border-destructive bg-surface"
-              : "border-border bg-surface-muted"
-          }`}
+          className="rounded-lg border border-border bg-surface-muted p-4 text-sm"
         >
           {notice}
         </p>

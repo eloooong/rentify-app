@@ -14,6 +14,7 @@ import {
   interpretApiError,
   MAX_PHOTOS,
   minorToPesos,
+  syncPhotos,
   templateFields,
   updatePayload,
   validateListing,
@@ -84,11 +85,12 @@ export function ListingForm({
   listing?: CatalogListing;
 }) {
   const router = useRouter();
-  const editing = Boolean(listing);
-  const status = (listing?.status ?? "draft") as ListingStatus | "hidden";
-  const returnTo = listing
-    ? `/owner/listings/${listing.id}/edit`
-    : "/owner/listings/new";
+  // A failed save can still have created the draft or changed the status, so
+  // both are remembered here: trying again continues instead of starting over.
+  const [savedId, setSavedId] = useState(listing?.id);
+  const [status, setStatus] = useState(
+    (listing?.status ?? "draft") as ListingStatus | "hidden",
+  );
 
   const [values, setValues] = useState<EditorValues>(() =>
     initialValues(listing),
@@ -104,6 +106,10 @@ export function ListingForm({
   const [preparing, setPreparing] = useState(false);
   const [saving, setSaving] = useState<string | null>(null);
   const summaryRef = useRef<HTMLDivElement>(null);
+  // Set when a photo upload may or may not have reached the server.
+  const uncertainRef = useRef<{
+    last: { key: string; position: number } | null;
+  } | null>(null);
 
   const category = categories.find((item) => item.id === values.categoryId);
   const template = useMemo(
@@ -195,80 +201,110 @@ export function ListingForm({
       return;
     }
 
-    let id = listing?.id;
+    let id = savedId;
     let created = false;
+    // Photos still to do. Each finished step is recorded straight away, so
+    // trying again after a failure doesn't repeat it.
+    let photos = { existing, removed, added };
+    const record = (next: Partial<typeof photos>) => {
+      photos = { ...photos, ...next };
+      setExisting(photos.existing);
+      setRemoved(photos.removed);
+      setAdded(photos.added);
+    };
+    const check = (response: Awaited<ReturnType<typeof request>>) => {
+      if (response.ok) return response.json as { data: unknown };
+      throw new SaveError(
+        interpretApiError(
+          response.status,
+          response.json,
+          id ? `/owner/listings/${id}/edit` : "/owner/listings/new",
+        ),
+      );
+    };
+
+    setSaving("Saving…");
     try {
       // 1. A new listing is created as a draft first.
       if (!id) {
         setSaving("Saving your listing…");
-        const response = await request(
-          "POST",
-          "/api/catalog/listings",
-          checked.payload,
+        const body = check(
+          await request("POST", "/api/catalog/listings", checked.payload),
         );
-        if (!response.ok)
-          throw new SaveError(
-            interpretApiError(response.status, response.json, returnTo),
-          );
-        id = (response.json as { data: { id: string } }).data.id;
+        id = (body.data as { id: string }).id;
         created = true;
+        setSavedId(id);
+      } else if (uncertainRef.current) {
+        const body = check(
+          await request("GET", `/api/catalog/own?id=${encodeURIComponent(id)}`),
+        );
+        const [saved] = body.data as CatalogListing[];
+        if (!saved)
+          throw new SaveError({
+            message: "This listing no longer exists.",
+            action: { href: "/owner/listings", label: "Go to My listings" },
+          });
+        record(syncPhotos(saved.photos, photos, uncertainRef.current.last));
+        uncertainRef.current = null;
       }
       const base = `/api/catalog/listings/${id}`;
 
       // 2. Pause before removing photos: the API refuses to remove a
       //    published listing's last photo.
       if (status === "published" && target !== "published") {
-        const response = await request(
-          "PATCH",
-          base,
-          updatePayload(checked.payload, target),
+        check(
+          await request("PATCH", base, updatePayload(checked.payload, target)),
         );
-        if (!response.ok)
-          throw new SaveError(
-            interpretApiError(response.status, response.json, returnTo),
-          );
+        setStatus(target);
       }
 
       // 3. Photo removals, then uploads into free positions (0–7).
-      for (const photoId of removed) {
+      for (const photoId of photos.removed) {
         setSaving("Removing photos…");
         const response = await request("DELETE", `${base}/photos/${photoId}`);
-        if (!response.ok && response.status !== 404)
-          throw new SaveError(
-            interpretApiError(response.status, response.json, returnTo),
-          );
+        if (response.status !== 404) check(response);
+        record({ removed: photos.removed.filter((item) => item !== photoId) });
       }
-      const positions = freePositions(
-        existing.map((photo) => photo.position),
-        added.length,
-      );
-      for (const [index, photo] of added.entries()) {
-        setSaving(`Uploading photo ${index + 1} of ${added.length}…`);
+      const uploads = photos.added;
+      for (const [index, photo] of uploads.entries()) {
+        setSaving(`Uploading photo ${index + 1} of ${uploads.length}…`);
+        const [position] = freePositions(
+          photos.existing.map((item) => item.position),
+          1,
+        );
+        if (position === undefined)
+          throw new SaveError({
+            message: `A listing can have ${MAX_PHOTOS} photos. Remove one and try again.`,
+          });
         const form = new FormData();
         form.set(
           "file",
           new File([photo.blob], "photo.webp", { type: photo.blob.type }),
         );
-        form.set("position", String(positions[index]));
+        form.set("position", String(position));
+        uncertainRef.current = { last: { key: photo.key, position } };
         const response = await request("POST", `${base}/photos`, form);
-        if (!response.ok)
-          throw new SaveError(
-            interpretApiError(response.status, response.json, returnTo),
-          );
+        // A conflict means someone else's change took the position; any other
+        // refusal below 500 means nothing was stored.
+        if (response.status === 409) uncertainRef.current = { last: null };
+        else if (response.status < 500) uncertainRef.current = null;
+        const uploaded = check(response).data as CatalogPhoto;
+        record({
+          // Keep showing the local preview, which is already loaded.
+          existing: [
+            ...photos.existing,
+            { ...uploaded, url: photo.preview },
+          ].sort((a, b) => a.position - b.position),
+          added: photos.added.filter((item) => item.key !== photo.key),
+        });
       }
 
       // 4. Save every field with the chosen status (PATCH is never partial).
       if (!(created && target === "draft")) {
         setSaving(target === "published" ? "Publishing…" : "Saving…");
-        const response = await request(
-          "PATCH",
-          base,
-          updatePayload(checked.payload, target),
+        check(
+          await request("PATCH", base, updatePayload(checked.payload, target)),
         );
-        if (!response.ok)
-          throw new SaveError(
-            interpretApiError(response.status, response.json, returnTo),
-          );
       }
 
       router.replace(`/owner/listings/${id}/edit?saved=${target}`);
@@ -282,13 +318,15 @@ export function ListingForm({
               message:
                 "We couldn't reach Rentify. Check your connection and try again.",
             };
-      if (created && id) {
-        // The draft exists; continue on its edit page so nothing is lost twice.
-        router.replace(`/owner/listings/${id}/edit?saved=partial`);
-        router.refresh();
-        return;
-      }
-      fail(next);
+      // Stay here: leaving would lose the photos that haven't uploaded yet.
+      fail(
+        !listing && id
+          ? {
+              ...next,
+              message: `${next.message} Your details are saved as a draft.`,
+            }
+          : next,
+      );
     }
   }
 
@@ -643,7 +681,7 @@ export function ListingForm({
                   onClick={() => save("draft")}
                   disabled={busy}
                 >
-                  {editing ? "Save draft" : "Save as draft"}
+                  {savedId ? "Save draft" : "Save as draft"}
                 </Button>
               </>
             )}

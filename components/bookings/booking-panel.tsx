@@ -225,7 +225,8 @@ export function BookingPanel({
       <h3 className="text-sm font-semibold text-fg">Choose your dates</h3>
       <p id="calendar-help" className="text-xs text-muted-foreground">
         Pick a pickup day, then a return day. Both days count. Requests need at
-        least 24 hours&apos; notice, for up to 30 days.
+        least 24 hours&apos; notice, for up to 30 days. The latest pickup day is{" "}
+        {formatDate(availability.latest_pickup_date)}.
       </p>
       <DateRangeCalendar
         availability={availability}

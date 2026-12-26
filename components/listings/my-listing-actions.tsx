@@ -32,6 +32,8 @@ class StepError extends Error {
 
 async function call(method: string, url: string, body?: unknown) {
   const response = await apiRequest(method, url, body);
+  // Already gone, for example when a delete is retried after a failure.
+  if (method === "DELETE" && response.status === 404) return;
   if (!response.ok)
     throw new StepError(
       interpretApiError(response.status, response.json, RETURN_TO),
@@ -61,6 +63,8 @@ export function MyListingActions({ listing }: { listing: ManagedListing }) {
                 "We couldn't reach Rentify. Check your connection and try again.",
             },
       );
+      // Some steps may have finished; show what is really saved now.
+      router.refresh();
     } finally {
       setBusy(null);
     }
