@@ -39,9 +39,12 @@ function first(value: string | string[] | undefined): string {
   return (Array.isArray(value) ? value[0] : value)?.trim() ?? "";
 }
 
-/** "1,250.50" or "1250" pesos -> 125050 centavos. Null when invalid. */
+/** "1,250.50", "₱1250.50" or "PHP 1250.50" -> 125050 centavos. Null when invalid. */
 export function pesosToMinor(input: string): number | null {
-  const cleaned = input.replace(/,/g, "");
+  const cleaned = input
+    .trim()
+    .replace(/^(₱|php)\s*/i, "")
+    .replace(/,/g, "");
   if (!/^\d{1,9}(\.\d{1,2})?$/.test(cleaned)) return null;
   return Math.round(Number(cleaned) * 100);
 }

@@ -26,8 +26,26 @@ describe("pesosToMinor", () => {
     expect(pesosToMinor("0.5")).toBe(50);
   });
 
+  it("accepts a peso sign or PHP in front", () => {
+    expect(pesosToMinor("₱500")).toBe(50000);
+    expect(pesosToMinor("₱ 1,250.50")).toBe(125050);
+    expect(pesosToMinor("PHP 500")).toBe(50000);
+    expect(pesosToMinor("php500")).toBe(50000);
+  });
+
   it("rejects values that are not plain amounts", () => {
-    for (const bad of ["", "-5", "abc", "1.234", "1e3", "12 000"]) {
+    for (const bad of [
+      "",
+      "-5",
+      "abc",
+      "1.234",
+      "1e3",
+      "12 000",
+      "₱",
+      "₱-5",
+      "$500",
+      "500 pesos",
+    ]) {
       expect(pesosToMinor(bad)).toBeNull();
     }
   });

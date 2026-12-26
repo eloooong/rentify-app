@@ -142,8 +142,9 @@ const FIELD_MESSAGES: Partial<Record<EditorField, string>> = {
   categoryId: "Choose a category.",
   title: "Use 3 to 120 characters.",
   description: "Keep the description under 5,000 characters.",
-  price: "Enter a daily price above ₱0.",
-  deposit: "Enter a deposit of ₱0 or more.",
+  price: "Enter a daily price above ₱0, using numbers only. For example, 500.",
+  deposit:
+    "Enter a deposit of ₱0 or more, using numbers only. For example, 1000.",
   condition: "Choose the condition.",
   pickupArea: "Use 3 to 120 characters, for example a neighbourhood.",
 };

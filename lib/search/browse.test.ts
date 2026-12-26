@@ -195,4 +195,20 @@ describe("searchListings", () => {
       "%100\\%\\_\\\\off%",
     ]);
   });
+
+  it.each([
+    ["laptops", "%laptop%"],
+    ["Gaming LAPTOPS", "%Gaming LAPTOP%"],
+    ["laptop", "%laptop%"],
+    ["PS5", "%PS5%"],
+    ["VRs", "%VRs%"],
+  ])("searches %s as %s", async (q, pattern) => {
+    const { result, queries } = search({ ...base, q }, () => ({
+      data: [],
+      error: null,
+      count: 0,
+    }));
+    await result;
+    expect(queries[0].calls).toContainEqual(["ilike", "title", pattern]);
+  });
 });
