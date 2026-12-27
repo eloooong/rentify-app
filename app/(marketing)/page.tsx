@@ -10,7 +10,7 @@ export default function HomePage() {
       </h1>
       <p className="max-w-xl text-lg">
         Rent the gadgets you need for a few days, or lend the ones sitting idle
-        at home. The marketplace is coming soon.
+        at home.
       </p>
       <Link
         href="/listings"

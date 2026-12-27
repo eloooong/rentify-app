@@ -53,6 +53,21 @@ const values: EditorValues = {
 };
 
 describe("validateListing", () => {
+  it("accepts a typed peso sign and explains amounts it can't read", () => {
+    expect(
+      validateListing({ ...values, price: "₱500", deposit: "₱2,500" }, laptops),
+    ).toMatchObject({
+      ok: true,
+      payload: { daily_price_amount: 50000, deposit_amount: 250000 },
+    });
+    expect(
+      validateListing({ ...values, price: "500 pesos" }, laptops),
+    ).toMatchObject({
+      ok: false,
+      fields: { price: expect.stringContaining("using numbers only") },
+    });
+  });
+
   it("builds the API payload in minor units with typed attributes", () => {
     const result = validateListing(values, laptops);
     expect(result).toEqual({

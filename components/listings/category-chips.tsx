@@ -16,6 +16,9 @@ export function CategoryChips({
   categories: CategoryOption[];
 }) {
   const options = [{ slug: "", name: "All" }, ...categories];
+  // A chip shows the whole category, so words that found nothing don't carry
+  // over. The filter form still combines words with a category.
+  const withoutWords = { ...form, q: "" };
 
   return (
     <nav aria-label="Categories">
@@ -25,7 +28,7 @@ export function CategoryChips({
           return (
             <li key={option.slug || "all"} className="shrink-0">
               <Link
-                href={browseHref(form, { category: option.slug })}
+                href={browseHref(withoutWords, { category: option.slug })}
                 aria-current={active ? "page" : undefined}
                 className={`${chip} ${
                   active

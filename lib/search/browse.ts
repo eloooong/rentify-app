@@ -51,16 +51,25 @@ interface Filterable<Self> {
   lte(column: string, value: number): Self;
 }
 
+/**
+ * Title pattern for the search text, with LIKE wildcards escaped. A final
+ * plural "s" is dropped so "laptops" also finds "Demo creator laptop". The
+ * match is a substring, so the shorter text can only add results. Words with
+ * fewer than four letters before the "s" stay whole: "lens" must not become
+ * "len" and match "Lenovo". This is the one deliberate difference from B's
+ * browse handler.
+ */
+function titlePattern(q: string): string {
+  const text = q.replace(/(?<=[a-z]{4})s$/i, "");
+  return `%${text.replace(/[\\%_]/g, "\\$&")}%`;
+}
+
 /** Filters shared by the page query and the count-only fallback. */
 function applyFilters<Q extends Filterable<Q>>(request: Q, query: BrowseQuery) {
   let filtered = request
     .eq("status", "published")
     .eq("currency", query.currency);
-  if (query.q)
-    filtered = filtered.ilike(
-      "title",
-      `%${query.q.replace(/[\\%_]/g, "\\$&")}%`,
-    );
+  if (query.q) filtered = filtered.ilike("title", titlePattern(query.q));
   if (query.categoryId) filtered = filtered.eq("category_id", query.categoryId);
   if (query.minPrice !== undefined)
     filtered = filtered.gte("daily_price_amount", query.minPrice);

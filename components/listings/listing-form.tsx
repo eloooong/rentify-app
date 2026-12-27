@@ -482,7 +482,8 @@ export function ListingForm({
             <FieldError id="deposit-error" message={fields.deposit} />
             {!fields.deposit && (
               <p id="deposit-hint" className="text-sm text-muted-foreground">
-                Held during the rental. Deposit rules are still being decided.
+                You choose the amount. The renter pays it with the rental, and
+                it&apos;s refundable.
               </p>
             )}
           </div>
