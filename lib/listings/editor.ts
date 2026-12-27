@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { CatalogPhoto } from "@/lib/catalog/types";
 import {
   attributesSchema,
   listingSchema,
@@ -280,7 +281,7 @@ export function interpretApiError(
   if (status === 409 && code === "conflict")
     return {
       message:
-        "That photo slot is already used. Refresh the page and try again.",
+        "A photo didn't save because this listing's photos changed. Try again.",
     };
   if (status === 413)
     return { message: "That photo is too large. Use an image under 4 MB." };
@@ -303,6 +304,37 @@ export function freePositions(used: number[], needed: number): number[] {
   )
     if (!taken.has(position)) free.push(position);
   return free;
+}
+
+/**
+ * Matches the form's photos to what the server holds, after an upload whose
+ * outcome isn't known: the connection can drop after the photo was stored.
+ * `last` is that upload. If a photo the form doesn't know is in its position,
+ * it did arrive and isn't sent again.
+ */
+export function syncPhotos<A extends { key: string }>(
+  server: CatalogPhoto[],
+  form: { existing: CatalogPhoto[]; removed: string[]; added: A[] },
+  last: { key: string; position: number } | null,
+): { existing: CatalogPhoto[]; added: A[] } {
+  const known = new Map(form.existing.map((photo) => [photo.id, photo]));
+  const arrived =
+    last !== null &&
+    server.some(
+      (photo) =>
+        photo.position === last.position &&
+        !known.has(photo.id) &&
+        !form.removed.includes(photo.id),
+    );
+  return {
+    existing: server
+      .filter((photo) => !form.removed.includes(photo.id))
+      .map((photo) => known.get(photo.id) ?? photo)
+      .sort((a, b) => a.position - b.position),
+    added: arrived
+      ? form.added.filter((photo) => photo.key !== last.key)
+      : form.added,
+  };
 }
 
 /** Scales width × height to fit inside a square of `max`, never enlarging. */
